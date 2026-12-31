@@ -1,0 +1,15 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<body style="font:20px system-ui;text-align:center;padding:40px">
+<p>Laptop IP address</p>
+<input id="ip" placeholder="192.168.1.5" style="font:inherit">
+<button id="go" style="font:inherit">Connect</button>
+<script>
+ip.value = localStorage.ip || '';
+go.onclick = () => { localStorage.ip = ip.value.trim(); location.href = `http://${localStorage.ip}:8787`; };
+window.__TAURI__.core.invoke('discover').then(found => {
+  if (found) ip.value = found;
+  if (ip.value) go.onclick();
+});
+</script>

@@ -1,0 +1,10 @@
+[package]
+name = "mydeck"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+tiny_http = "0.12"
+serde_json = "1"
+enigo = "0.2"
+open = "5"

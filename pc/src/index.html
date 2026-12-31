@@ -1,0 +1,106 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MyDeck</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;height:100vh;display:flex;flex-direction:column;background:#1c2430;color:#eef2f6;font:16px system-ui,sans-serif}
+header{display:flex;gap:8px;padding:8px;justify-content:flex-end;align-items:center}
+#msg{margin-right:auto}
+#grid{flex:1;display:grid;gap:10px;padding:10px;min-height:0}
+.key{position:relative;overflow:hidden;border:2px solid #46566b;border-radius:14px;background:#2b3748 center/cover;color:inherit;font:600 18px system-ui;display:flex;align-items:flex-end;justify-content:center;padding:8px;text-shadow:0 1px 4px #000;min-height:0}
+.key:active{transform:scale(.96);border-color:#ffc247}
+.editing .key{border-style:dashed;border-color:#ffc247}
+button,input,select{font:inherit;padding:8px}
+dialog{background:#2b3748;color:inherit;border:0;border-radius:12px;width:min(90vw,360px)}
+dialog label{display:block;margin-bottom:10px}
+dialog input,dialog select{width:100%}
+</style>
+<header>
+  <span id="msg"></span>
+  <label id="size" hidden>Columns <input id="cols" type="number" min="1" max="8" style="width:64px">
+  Rows <input id="rows" type="number" min="1" max="6" style="width:64px"></label>
+  <button id="edit">Edit</button>
+</header>
+<main id="grid"></main>
+<dialog id="box">
+  <label>Name <input id="name"></label>
+  <label>Action <select id="action">
+    <option value="">Nothing</option><option value="play">Play / pause</option>
+    <option value="tablet">Open tablet app</option>
+    <option value="next">Next track</option><option value="prev">Previous track</option>
+    <option value="volup">Volume up</option><option value="voldown">Volume down</option>
+    <option value="micmute">Mute microphone</option>
+    <option value="mute">Mute</option><option value="open">Open app, file or link</option>
+  </select></label>
+  <label>Path or link (for Open) <input id="value" placeholder="spotify:"></label>
+  <label>Photo <input id="photo" type="file" accept="image/*"></label>
+  <button id="nophoto">Remove photo</button> <button id="save">Save button</button>
+</dialog>
+<script>
+const $ = id => document.getElementById(id);
+let pin = localStorage.pin || prompt('Enter the PIN you chose on the laptop') || '';
+let deck = {cols: 4, rows: 3, buttons: []}, editing = false, current = 0, image = '';
+
+async function api(path, body) {
+  const r = await fetch(path, {method: body === undefined ? 'GET' : 'POST', headers: {'X-Pin': pin}, body});
+  const text = await r.text();
+  if (r.status === 401) { delete localStorage.pin; throw Error('Wrong PIN. Reload and try again.'); }
+  if (!r.ok) throw Error(text);
+  localStorage.pin = pin;
+  return text;
+}
+const say = t => $('msg').textContent = t;
+const fail = e => say(e.message);
+const store = () => api('/config', JSON.stringify(deck)).then(() => say('Saved')).catch(fail);
+
+function draw() {
+  const g = $('grid');
+  g.style.gridTemplate = `repeat(${deck.rows},minmax(0,1fr)) / repeat(${deck.cols},minmax(0,1fr))`;
+  g.className = editing ? 'editing' : '';
+  g.replaceChildren(...Array.from({length: deck.cols * deck.rows}, (_, i) => {
+    const b = deck.buttons[i] || {}, el = document.createElement('button');
+    el.className = 'key';
+    el.textContent = b.name || (editing ? 'Add' : '');
+    if (b.image) el.style.backgroundImage = `url(${b.image})`;
+    el.onclick = () => {
+      if (editing) return openEditor(i);
+      if (b.action === 'tablet')
+        return window.Tablet ? Tablet.open(b.value) : say('This button only works in the APK');
+      api('/press', String(i)).then(() => say('')).catch(fail);
+};
+    return el;
+  }));
+  $('cols').value = deck.cols; $('rows').value = deck.rows;
+}
+function openEditor(i) {
+  const b = deck.buttons[i] || {};
+  current = i; image = b.image || '';
+  for (const k of ['name', 'action', 'value']) $(k).value = b[k] || '';
+  $('photo').value = '';
+  $('box').showModal();
+}
+$('photo').onchange = async e => {
+  const bmp = await createImageBitmap(e.target.files[0]);
+  const c = document.createElement('canvas'), s = Math.min(bmp.width, bmp.height);
+  c.width = c.height = 256;
+  c.getContext('2d').drawImage(bmp, (bmp.width - s) / 2, (bmp.height - s) / 2, s, s, 0, 0, 256, 256);
+  image = c.toDataURL('image/png');
+};
+$('nophoto').onclick = () => { image = ''; $('photo').value = ''; };
+$('save').onclick = () => {
+  deck.buttons[current] = {name: $('name').value, action: $('action').value, value: $('value').value, image};
+  $('box').close(); draw(); store();
+};
+$('edit').onclick = () => {
+  editing = !editing;
+  $('edit').textContent = editing ? 'Done' : 'Edit';
+  $('size').hidden = !editing;
+  draw();
+};
+for (const k of ['cols', 'rows']) $(k).onchange = e => {
+  deck[k] = Math.max(1, Math.min(k === 'cols' ? 8 : 6, +e.target.value || 1));
+  draw(); store();
+};
+api('/config').then(t => { deck = JSON.parse(t) || deck; draw(); }).catch(fail);
+</script>
