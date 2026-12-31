@@ -1,0 +1,1 @@
+cargo:rustc-link-search=native=C:\Users\adity\mydeck-repo\mydeck-window\target\release\build\webview2-com-sys/0814120a3dfdc220\out\x64

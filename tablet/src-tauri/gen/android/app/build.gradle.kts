@@ -39,6 +39,8 @@ android {
             }
         }
         getByName("release") {
+            signingConfig = signingConfigs.getByName("debug")
+            manifestPlaceholders["usesCleartextTraffic"] = "true"
             optimization {
                enable = true
             }
@@ -81,3 +83,4 @@ dependencies {
 }
 
 apply(from = file("tauri.build.gradle.kts"))
+

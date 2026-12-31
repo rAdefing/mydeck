@@ -3,104 +3,229 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>MyDeck</title>
 <style>
-*{box-sizing:border-box}
-body{margin:0;height:100vh;display:flex;flex-direction:column;background:#1c2430;color:#eef2f6;font:16px system-ui,sans-serif}
-header{display:flex;gap:8px;padding:8px;justify-content:flex-end;align-items:center}
-#msg{margin-right:auto}
-#grid{flex:1;display:grid;gap:10px;padding:10px;min-height:0}
-.key{position:relative;overflow:hidden;border:2px solid #46566b;border-radius:14px;background:#2b3748 center/cover;color:inherit;font:600 18px system-ui;display:flex;align-items:flex-end;justify-content:center;padding:8px;text-shadow:0 1px 4px #000;min-height:0}
-.key:active{transform:scale(.96);border-color:#ffc247}
-.editing .key{border-style:dashed;border-color:#ffc247}
-button,input,select{font:inherit;padding:8px}
-dialog{background:#2b3748;color:inherit;border:0;border-radius:12px;width:min(90vw,360px)}
-dialog label{display:block;margin-bottom:10px}
-dialog input,dialog select{width:100%}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;height:100vh;overflow:hidden;background:#0e0f12;color:#eceef1;font:15px system-ui,sans-serif;user-select:none}
+#track{display:flex;height:100%;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none}
+.page{flex:0 0 100%;scroll-snap-align:start;scroll-snap-stop:always;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:44px 14px 20px;min-height:0}
+.grid{display:grid;gap:12px;width:100%;height:100%}
+.key{border:0;border-radius:18px;background:#1b1d23 center/cover;color:inherit;font:500 15px system-ui;display:flex;align-items:flex-end;justify-content:center;padding:10px;text-shadow:0 1px 4px #000;min-height:0;transition:transform .12s,box-shadow .25s}
+.key.hit{transform:scale(.93);box-shadow:0 0 0 2px #9db4ff,0 0 24px #9db4ff66}
+.flip{display:flex;gap:2vw}
+.card{font:700 24vw/1 system-ui;font-variant-numeric:tabular-nums;background:linear-gradient(#202229 49.6%,#000 50%,#191b21 50.4%);border-radius:3vw;padding:4vw 2vw;min-width:34vw;text-align:center}
+.card.turn{animation:turn .5s}
+@keyframes turn{50%{transform:rotateX(90deg)}}
+.date{margin-top:5vh;font-size:3.2vw;letter-spacing:.2em;color:#8c919c}
+.frame{padding:0;position:relative}
+.frame img{width:100%;height:100%;object-fit:contain;transition:opacity .8s}
+.tools{display:flex;gap:8px;position:absolute;bottom:24px}
+button,input,select{font:inherit;color:inherit;background:#262931;border:0;border-radius:10px;padding:9px 12px}
+header{position:fixed;top:6px;right:10px;left:10px;display:flex;gap:8px;justify-content:flex-end;align-items:center}
+header button{background:#ffffff10;padding:6px 12px}
+#msg{margin-right:auto;color:#ffb4a8;font-size:13px}
+dialog{background:#17191e;color:inherit;border:0;border-radius:18px;width:min(92vw,430px);max-height:92vh}
+dialog label{display:block;margin:8px 0;color:#8c919c;font-size:13px}
+dialog input:not([type=checkbox]),dialog select{width:100%;color:#eceef1}
+dialog button{margin:4px 2px}
+.row{display:flex;gap:6px;align-items:center;margin:6px 0}.row>:first-child{flex:1;text-align:left}.row.on>:first-child{background:#3b4a78}button:disabled{opacity:.3}
 </style>
-<header>
-  <span id="msg"></span>
-  <label id="size" hidden>Columns <input id="cols" type="number" min="1" max="8" style="width:64px">
-  Rows <input id="rows" type="number" min="1" max="6" style="width:64px"></label>
-  <button id="edit">Edit</button>
-</header>
-<main id="grid"></main>
-<dialog id="box">
-  <label>Name <input id="name"></label>
-  <label>Action <select id="action">
-    <option value="">Nothing</option><option value="play">Play / pause</option>
-    <option value="tablet">Open tablet app</option>
-    <option value="next">Next track</option><option value="prev">Previous track</option>
-    <option value="volup">Volume up</option><option value="voldown">Volume down</option>
-    <option value="micmute">Mute microphone</option>
-    <option value="mute">Mute</option><option value="open">Open app, file or link</option>
-  </select></label>
-  <label>Path or link (for Open) <input id="value" placeholder="spotify:"></label>
-  <label>Photo <input id="photo" type="file" accept="image/*"></label>
-  <button id="nophoto">Remove photo</button> <button id="save">Save button</button>
-</dialog>
+<div id="track"></div>
+<header><span id="msg"></span><button id="edit">Edit</button></header>
+<dialog id="box"></dialog>
 <script>
-const $ = id => document.getElementById(id);
-let pin = localStorage.pin || prompt('Enter the PIN you chose on the laptop') || '';
-let deck = {cols: 4, rows: 3, buttons: []}, editing = false, current = 0, image = '';
-
+const $ = id => document.getElementById(id), track = $('track'), box = $('box');
+let pin = new URLSearchParams(location.hash.slice(1)).get('pin') || localStorage.pin || prompt('Enter your PIN') || '';
+let deck, editing = false, page = 0, photos = [], shot = 0, timer;
+const say = t => $('msg').textContent = t, fail = e => say(e.message);
 async function api(path, body) {
   const r = await fetch(path, {method: body === undefined ? 'GET' : 'POST', headers: {'X-Pin': pin}, body});
   const text = await r.text();
-  if (r.status === 401) { delete localStorage.pin; throw Error('Wrong PIN. Reload and try again.'); }
+  if (r.status === 401) delete localStorage.pin;
   if (!r.ok) throw Error(text);
   localStorage.pin = pin;
   return text;
 }
-const say = t => $('msg').textContent = t;
-const fail = e => say(e.message);
-const store = () => api('/config', JSON.stringify(deck)).then(() => say('Saved')).catch(fail);
+const store = () => api('/config', JSON.stringify(deck)).then(() => say('')).catch(fail);
+
+const K = v => ({t: 'keys', v});
+const MENU = {
+  Media: {'Play / pause': K('play'), Next: K('next'), Previous: K('prev'), 'Volume up': K('volup'), 'Volume down': K('voldown'), 'Mute speakers': K('mute')},
+  Spotify: {'Open Spotify': {t: 'open', v: 'spotify:'}, 'Play / pause': {t: 'spotify', v: 'play'}, Next: {t: 'spotify', v: 'next'}, Previous: {t: 'spotify', v: 'prev'}},
+  Discord: {'Mute mic': K('ctrl+shift+f9'), Deafen: K('ctrl+shift+f10'), Camera: K('ctrl+shift+f11'), 'Share screen': K('ctrl+shift+f8')},
+  OBS: {'Start / stop stream': K('ctrl+alt+f1'), 'Mute mic': K('ctrl+alt+f2'), 'Scene 1': K('ctrl+alt+f3'), 'Scene 2': K('ctrl+alt+f4'), 'Scene 3': K('ctrl+alt+f5')},
+  Shortcuts: {Copy: K('ctrl+c'), Paste: K('ctrl+v'), Undo: K('ctrl+z'), Screenshot: K('win+shift+s'), 'Show desktop': K('win+d'), 'Switch window': K('alt+tab')}
+};
+
+function migrate(d) {
+  if (d && d.pages) { d.pages = d.pages.filter(p => p.type !== 'display'); if (!d.pages.length) d.pages = [{type: 'clock'}]; return d; }
+  const old = {play: K('play'), next: K('next'), prev: K('prev'), volup: K('volup'), voldown: K('voldown'), mute: K('mute'), micmute: K('ctrl+shift+f9')};
+  const buttons = ((d && d.buttons) || []).map(b => b && {name: b.name, image: b.image, press: old[b.action] || {t: b.action, v: b.value}});
+  return {sound: true, buzz: true, seconds: 10, pages: [{type: 'deck', cols: d?.cols || 4, rows: d?.rows || 3, buttons}, {type: 'clock'}, {type: 'photos'}]};
+}
+
+let audio;
+function feedback(el) {
+  el.classList.add('hit'); setTimeout(() => el.classList.remove('hit'), 160);
+  if (deck.buzz) navigator.vibrate?.(18);
+  if (!deck.sound) return;
+  audio ||= new AudioContext();
+  const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime;
+  o.frequency.setValueAtTime(520, t); o.frequency.exponentialRampToValueAtTime(180, t + .06);
+  g.gain.setValueAtTime(.25, t); g.gain.exponentialRampToValueAtTime(.001, t + .08);
+  o.connect(g).connect(audio.destination); o.start(t); o.stop(t + .09);
+}
+function fire(a) {
+  if (!a || !a.t) return;
+  if (a.t === 'tablet') return window.Tablet ? Tablet.open(a.v) : say('Works only in the APK');
+  api('/press', JSON.stringify(a)).then(() => say('')).catch(fail);
+}
+
+function keyButton(p, i) {
+  const b = p.buttons[i] || {}, el = document.createElement('button');
+  el.className = 'key';
+  el.textContent = b.name || (editing ? '+' : '');
+  if (b.image) el.style.backgroundImage = `url(${b.image})`;
+  let wait, held = false, x = 0, y = 0;
+  el.onpointerdown = e => {
+    held = false; x = e.clientX; y = e.clientY;
+    if (!editing && b.hold?.t) wait = setTimeout(() => { held = true; feedback(el); fire(b.hold); }, 500);
+  };
+  el.onpointermove = e => { if (Math.hypot(e.clientX - x, e.clientY - y) > 12) clearTimeout(wait); };
+  el.onpointerup = el.onpointercancel = el.onpointerleave = () => clearTimeout(wait);
+  el.oncontextmenu = e => e.preventDefault();
+  el.onclick = () => { if (editing) return editKey(p, i); if (held) return; feedback(el); fire(b.press); };
+  return el;
+}
 
 function draw() {
-  const g = $('grid');
-  g.style.gridTemplate = `repeat(${deck.rows},minmax(0,1fr)) / repeat(${deck.cols},minmax(0,1fr))`;
-  g.className = editing ? 'editing' : '';
-  g.replaceChildren(...Array.from({length: deck.cols * deck.rows}, (_, i) => {
-    const b = deck.buttons[i] || {}, el = document.createElement('button');
-    el.className = 'key';
-    el.textContent = b.name || (editing ? 'Add' : '');
-    if (b.image) el.style.backgroundImage = `url(${b.image})`;
-    el.onclick = () => {
-      if (editing) return openEditor(i);
-      if (b.action === 'tablet')
-        return window.Tablet ? Tablet.open(b.value) : say('This button only works in the APK');
-      api('/press', String(i)).then(() => say('')).catch(fail);
-};
-    return el;
+  track.replaceChildren(...deck.pages.map(p => {
+    const s = document.createElement('section');
+    s.className = 'page';
+    if (p.type === 'deck') {
+      const g = document.createElement('div');
+      g.className = 'grid';
+      g.style.gridTemplate = `repeat(${p.rows},minmax(0,1fr)) / repeat(${p.cols},minmax(0,1fr))`;
+      g.append(...Array.from({length: p.cols * p.rows}, (_, i) => keyButton(p, i)));
+      s.append(g);
+    } else if (p.type === 'clock') {
+      s.innerHTML = '<div class="flip"><div class="card h"></div><div class="card m"></div></div><div class="date"></div>';
+    } else if (p.type === 'photos') {
+      s.classList.add('frame');
+      s.innerHTML = '<img alt=""><div class="tools"></div>';
+      if (editing || !photos.length) s.lastChild.innerHTML = `<input type="file" accept="image/*" multiple><select>${[5, 10, 30, 60, 300].map(n => `<option value="${n}" ${n === deck.seconds ? 'selected' : ''}>${n} s</option>`).join('')}</select>`;
+      const file = s.querySelector('input'), sel = s.querySelector('select');
+      if (file) file.onchange = () => { photos = [...file.files]; savePhotos(); shot = 0; draw(); };
+      if (sel) sel.onchange = () => { deck.seconds = +sel.value; store(); slideshow(); };
+    }
+    return s;
   }));
-  $('cols').value = deck.cols; $('rows').value = deck.rows;
+  track.scrollLeft = page * track.clientWidth;
+  tick(); slideshow();
 }
-function openEditor(i) {
-  const b = deck.buttons[i] || {};
-  current = i; image = b.image || '';
-  for (const k of ['name', 'action', 'value']) $(k).value = b[k] || '';
-  $('photo').value = '';
-  $('box').showModal();
+
+function tick() {
+  const d = new Date();
+  for (const [sel, v] of [['.h', d.getHours()], ['.m', d.getMinutes()]]) document.querySelectorAll(sel).forEach(el => {
+    const t = String(v).padStart(2, '0');
+    if (el.textContent === t) return;
+    if (el.textContent) { el.classList.remove('turn'); void el.offsetWidth; el.classList.add('turn'); }
+    el.textContent = t;
+  });
+  document.querySelectorAll('.date').forEach(el => el.textContent = d.toLocaleDateString(undefined, {weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'}).toUpperCase());
 }
-$('photo').onchange = async e => {
-  const bmp = await createImageBitmap(e.target.files[0]);
-  const c = document.createElement('canvas'), s = Math.min(bmp.width, bmp.height);
-  c.width = c.height = 256;
-  c.getContext('2d').drawImage(bmp, (bmp.width - s) / 2, (bmp.height - s) / 2, s, s, 0, 0, 256, 256);
-  image = c.toDataURL('image/png');
-};
-$('nophoto').onclick = () => { image = ''; $('photo').value = ''; };
-$('save').onclick = () => {
-  deck.buttons[current] = {name: $('name').value, action: $('action').value, value: $('value').value, image};
-  $('box').close(); draw(); store();
-};
-$('edit').onclick = () => {
-  editing = !editing;
-  $('edit').textContent = editing ? 'Done' : 'Edit';
-  $('size').hidden = !editing;
-  draw();
-};
-for (const k of ['cols', 'rows']) $(k).onchange = e => {
-  deck[k] = Math.max(1, Math.min(k === 'cols' ? 8 : 6, +e.target.value || 1));
-  draw(); store();
-};
-api('/config').then(t => { deck = JSON.parse(t) || deck; draw(); }).catch(fail);
+setInterval(tick, 1000);
+
+function slideshow() {
+  clearInterval(timer);
+  let url;
+  const show = () => {
+    const img = document.querySelector('.frame img');
+    if (!img || !photos.length) return;
+    img.style.opacity = 0;
+    setTimeout(() => { URL.revokeObjectURL(url); url = URL.createObjectURL(photos[shot++ % photos.length]); img.src = url; img.style.opacity = 1; }, url ? 800 : 0);
+  };
+  show();
+  timer = setInterval(show, deck.seconds * 1000);
+}
+const db = new Promise((ok, no) => { const r = indexedDB.open('mydeck', 1); r.onupgradeneeded = () => r.result.createObjectStore('s'); r.onsuccess = () => ok(r.result); r.onerror = no; });
+const savePhotos = () => db.then(d => d.transaction('s', 'readwrite').objectStore('s').put(photos, 'photos'));
+
+const opt = (list, sel) => list.map(x => `<option ${x === sel ? 'selected' : ''}>${x}</option>`).join('');
+function picker(id, title, a) {
+  return `<label>${title}: menu <select id="${id}c">${opt(['Keep / none', ...Object.keys(MENU), 'Open on laptop', 'Open tablet app', 'Clear'])}</select></label>
+  <label>Action <select id="${id}a" hidden></select><input id="${id}v" value="${(a?.v || '').replace(/"/g, '&quot;')}" placeholder="App path, link or wt"></label>`;
+}
+function readPicker(id, current) {
+  const c = $(id + 'c').value, v = $(id + 'v').value.trim();
+  if (MENU[c]) return MENU[c][$(id + 'a').value];
+  if (c === 'Clear') return null;
+  const t = {'Open on laptop': 'open', 'Open tablet app': 'tablet'}[c] || current?.t;
+  return t ? {t, v} : null;
+}
+function editKey(p, i) {
+  const b = p.buttons[i] || {};
+  let image = b.image || '';
+  box.innerHTML = `<label>Name <input id="name"></label>${picker('p', 'On press', b.press)}${picker('h', 'On hold', b.hold)}
+  <label>Photo or GIF <input id="pic" type="file" accept="image/*"></label><button id="nopic">Remove image</button><button id="ok">Save</button><button id="no">Cancel</button>`;
+  $('name').value = b.name || '';
+  for (const id of ['p', 'h']) $(id + 'c').onchange = e => {
+    const list = MENU[e.target.value];
+    $(id + 'a').hidden = !list; $(id + 'v').hidden = !!list;
+    if (list) $(id + 'a').innerHTML = opt(Object.keys(list));
+  };
+  $('pic').onchange = async e => {
+    const f = e.target.files[0];
+    if (f.type === 'image/gif') {
+      if (f.size > 2e6) return alert('Use a GIF under 2 MB');
+      const r = new FileReader(); r.onload = () => image = r.result; r.readAsDataURL(f); return;
+    }
+    const bmp = await createImageBitmap(f), c = document.createElement('canvas'), s = Math.min(bmp.width, bmp.height);
+    c.width = c.height = 256;
+    c.getContext('2d').drawImage(bmp, (bmp.width - s) / 2, (bmp.height - s) / 2, s, s, 0, 0, 256, 256);
+    image = c.toDataURL();
+  };
+  $('nopic').onclick = () => image = '';
+  $('no').onclick = () => box.close();
+  $('ok').onclick = () => {
+    p.buttons[i] = {name: $('name').value, image, press: readPicker('p', b.press), hold: readPicker('h', b.hold)};
+    box.close(); draw(); store();
+  };
+  box.showModal();
+}
+
+function settings() {
+  const names = {deck: 'Buttons', clock: 'Clock', photos: 'Photos'};
+  const p = deck.pages[page];
+  box.innerHTML = `<h3>Your pages</h3><label>Top of this list is the far left screen</label>
+  ${deck.pages.map((q, i) => `<div class="row ${i === page ? 'on' : ''}"><button data-go="${i}">${i + 1}. ${names[q.type]}</button><button data-up="${i}" ${i ? '' : 'disabled'}>↑</button><button data-down="${i}" ${i < deck.pages.length - 1 ? '' : 'disabled'}>↓</button><button data-del="${i}" ${deck.pages.length > 1 ? '' : 'disabled'}>✕</button></div>`).join('')}
+  <label>Add a page</label>${Object.entries(names).map(([k, v]) => `<button data-add="${k}">+ ${v}</button>`).join('')}
+  ${p.type === 'deck' ? ['cols', 'rows'].map(k => `<div class="row"><span>${k === 'cols' ? 'Buttons across' : 'Buttons down'}</span><button data-size="${k}" data-d="-1">−</button><b>${p[k]}</b><button data-size="${k}" data-d="1">+</button></div>`).join('') : ''}
+  <label><input id="sound" type="checkbox" ${deck.sound ? 'checked' : ''}> Press sound</label><label><input id="buzz" type="checkbox" ${deck.buzz ? 'checked' : ''}> Vibration</label>
+  <button id="no">Done</button>`;
+  box.querySelectorAll('button').forEach(b => b.onclick = () => {
+    const d = b.dataset, a = deck.pages;
+    if (b.id === 'no') return box.close();
+    if (d.go) page = +d.go;
+    const from = d.up ?? d.down;
+    if (from !== undefined) { const i = +from, j = i + (d.up !== undefined ? -1 : 1); [a[i], a[j]] = [a[j], a[i]]; page = j; }
+    if (d.del !== undefined) { if (!confirm('Delete this page?')) return; a.splice(+d.del, 1); page = Math.min(page, a.length - 1); }
+    if (d.add) { a.push({type: d.add, cols: 4, rows: 3, buttons: []}); page = a.length - 1; }
+    if (d.size) p[d.size] = Math.max(1, Math.min(d.size === 'cols' ? 8 : 6, p[d.size] + +d.d));
+    draw(); store(); settings();
+  });
+  for (const k of ['sound', 'buzz']) $(k).onchange = e => { deck[k] = e.target.checked; store(); };
+  if (!box.open) box.showModal();
+}
+
+const more = document.createElement('button');
+more.textContent = 'Manage pages'; more.hidden = true; more.onclick = settings;
+$('edit').before(more);
+$('edit').onclick = () => { editing = !editing; more.hidden = !editing; $('edit').textContent = editing ? 'Done' : 'Edit'; draw(); };
+track.onscroll = () => page = Math.round(track.scrollLeft / track.clientWidth);
+(async () => {
+  try {
+    deck = migrate(JSON.parse(await api('/config')));
+    photos = await db.then(d => new Promise(ok => { const r = d.transaction('s').objectStore('s').get('photos'); r.onsuccess = () => ok(r.result || []); }));
+    draw();
+  } catch (e) { fail(e); }
+})();
 </script>

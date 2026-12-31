@@ -1,0 +1,14 @@
+C:\Users\adity\mydeck-repo\mydeck-window\target\release\build\thiserror/a41876e15b514f0c\out\thiserror-a41876e15b514f0c.d: C:\Users\adity\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\thiserror-2.0.28\src\lib.rs C:\Users\adity\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\thiserror-2.0.28\src\aserror.rs C:\Users\adity\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\thiserror-2.0.28\src\display.rs C:\Users\adity\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\thiserror-2.0.28\src\var.rs C:\Users\adity\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\thiserror-2.0.28\src\private.rs C:\Users\adity\mydeck-repo\mydeck-window\target\release\build\thiserror/dbd608008ad435a0\out/private.rs
+
+C:\Users\adity\mydeck-repo\mydeck-window\target\release\build\thiserror/a41876e15b514f0c\out\libthiserror-a41876e15b514f0c.rlib: C:\Users\adity\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\thiserror-2.0.28\src\lib.rs C:\Users\adity\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\thiserror-2.0.28\src\aserror.rs C:\Users\adity\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\thiserror-2.0.28\src\display.rs C:\Users\adity\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\thiserror-2.0.28\src\var.rs C:\Users\adity\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\thiserror-2.0.28\src\private.rs C:\Users\adity\mydeck-repo\mydeck-window\target\release\build\thiserror/dbd608008ad435a0\out/private.rs
+
+C:\Users\adity\mydeck-repo\mydeck-window\target\release\build\thiserror/a41876e15b514f0c\out\libthiserror-a41876e15b514f0c.rmeta: C:\Users\adity\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\thiserror-2.0.28\src\lib.rs C:\Users\adity\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\thiserror-2.0.28\src\aserror.rs C:\Users\adity\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\thiserror-2.0.28\src\display.rs C:\Users\adity\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\thiserror-2.0.28\src\var.rs C:\Users\adity\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\thiserror-2.0.28\src\private.rs C:\Users\adity\mydeck-repo\mydeck-window\target\release\build\thiserror/dbd608008ad435a0\out/private.rs
+
+C:\Users\adity\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\thiserror-2.0.28\src\lib.rs:
+C:\Users\adity\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\thiserror-2.0.28\src\aserror.rs:
+C:\Users\adity\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\thiserror-2.0.28\src\display.rs:
+C:\Users\adity\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\thiserror-2.0.28\src\var.rs:
+C:\Users\adity\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\thiserror-2.0.28\src\private.rs:
+C:\Users\adity\mydeck-repo\mydeck-window\target\release\build\thiserror/dbd608008ad435a0\out/private.rs:
+
+# env-dep:OUT_DIR=C:\\Users\\adity\\mydeck-repo\\mydeck-window\\target\\release\\build\\thiserror/dbd608008ad435a0\\out

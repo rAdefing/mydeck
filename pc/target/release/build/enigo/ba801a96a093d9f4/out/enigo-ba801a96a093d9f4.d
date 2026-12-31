@@ -1,0 +1,11 @@
+C:\Users\adity\mydeck-repo\pc\target\release\build\enigo/ba801a96a093d9f4\out\enigo-ba801a96a093d9f4.d: C:\Users\adity\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\enigo-0.2.1\src\lib.rs C:\Users\adity\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\enigo-0.2.1\src\agent.rs C:\Users\adity\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\enigo-0.2.1\src\win\mod.rs C:\Users\adity\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\enigo-0.2.1\src\win\win_impl.rs C:\Users\adity\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\enigo-0.2.1\src\keycodes.rs
+
+C:\Users\adity\mydeck-repo\pc\target\release\build\enigo/ba801a96a093d9f4\out\libenigo-ba801a96a093d9f4.rlib: C:\Users\adity\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\enigo-0.2.1\src\lib.rs C:\Users\adity\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\enigo-0.2.1\src\agent.rs C:\Users\adity\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\enigo-0.2.1\src\win\mod.rs C:\Users\adity\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\enigo-0.2.1\src\win\win_impl.rs C:\Users\adity\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\enigo-0.2.1\src\keycodes.rs
+
+C:\Users\adity\mydeck-repo\pc\target\release\build\enigo/ba801a96a093d9f4\out\libenigo-ba801a96a093d9f4.rmeta: C:\Users\adity\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\enigo-0.2.1\src\lib.rs C:\Users\adity\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\enigo-0.2.1\src\agent.rs C:\Users\adity\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\enigo-0.2.1\src\win\mod.rs C:\Users\adity\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\enigo-0.2.1\src\win\win_impl.rs C:\Users\adity\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\enigo-0.2.1\src\keycodes.rs
+
+C:\Users\adity\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\enigo-0.2.1\src\lib.rs:
+C:\Users\adity\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\enigo-0.2.1\src\agent.rs:
+C:\Users\adity\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\enigo-0.2.1\src\win\mod.rs:
+C:\Users\adity\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\enigo-0.2.1\src\win\win_impl.rs:
+C:\Users\adity\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\enigo-0.2.1\src\keycodes.rs:
