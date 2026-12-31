@@ -1,0 +1,6 @@
+target/
+deck.json
+deck.backup.json
+pin.txt
+local.properties
+*.jks

@@ -27,6 +27,15 @@ dialog label{display:block;margin:8px 0;color:#8c919c;font-size:13px}
 dialog input:not([type=checkbox]),dialog select{width:100%;color:#eceef1}
 dialog button{margin:4px 2px}
 .row{display:flex;gap:6px;align-items:center;margin:6px 0}.row>:first-child{flex:1;text-align:left}.row.on>:first-child{background:#3b4a78}button:disabled{opacity:.3}
+.card{font-size:min(24vw,55vh);min-width:min(34vw,75vh);padding:3vmin 2vmin}
+.date{font-size:max(12px,min(3.2vw,6vh));text-align:center}
+body{height:100dvh}
+dialog{overflow:auto}
+@media (max-width:600px),(max-height:500px){
+  .page{padding:36px 8px 8px}.grid{gap:6px}
+  .key{border-radius:12px;font-size:12px;padding:4px;overflow:hidden}
+  header{top:3px}
+}
 </style>
 <div id="track"></div>
 <header><span id="msg"></span><button id="edit">Edit</button></header>
@@ -103,7 +112,8 @@ function draw() {
     if (p.type === 'deck') {
       const g = document.createElement('div');
       g.className = 'grid';
-      g.style.gridTemplate = `repeat(${p.rows},minmax(0,1fr)) / repeat(${p.cols},minmax(0,1fr))`;
+      const tall = innerHeight > innerWidth, [across, down] = tall ? [p.rows, p.cols] : [p.cols, p.rows];
+      g.style.gridTemplate = `repeat(${down},minmax(0,1fr)) / repeat(${across},minmax(0,1fr))`;
       g.append(...Array.from({length: p.cols * p.rows}, (_, i) => keyButton(p, i)));
       s.append(g);
     } else if (p.type === 'clock') {
@@ -133,6 +143,8 @@ function tick() {
   document.querySelectorAll('.date').forEach(el => el.textContent = d.toLocaleDateString(undefined, {weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'}).toUpperCase());
 }
 setInterval(tick, 1000);
+let wasTall = innerHeight > innerWidth;
+addEventListener('resize', () => { const tall = innerHeight > innerWidth; if (deck && tall !== wasTall) { wasTall = tall; draw(); } });
 
 function slideshow() {
   clearInterval(timer);
