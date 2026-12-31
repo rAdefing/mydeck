@@ -3,9 +3,13 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <body style="font:20px system-ui;text-align:center;padding:20vh 20px;background:#0e0f12;color:#eee">
 <h2>MyDeck</h2><p id="msg">Searching for your laptop…</p>
+<input id="ip" placeholder="Or type laptop IP" style="font:inherit;padding:10px"> <button id="go" style="font:inherit;padding:10px">Connect</button>
 <script>
+const box = document.getElementById('ip');
+box.value = localStorage.ip || '';
+document.getElementById('go').onclick = () => localStorage.ip = box.value.trim();
 async function look() {
-  if (await window.__TAURI__.core.invoke('find')) return location.replace('http://127.0.0.1:8787/');
+  if (await window.__TAURI__.core.invoke('find', {ip: localStorage.ip || ''})) return location.replace('http://127.0.0.1:8787/');
   document.getElementById('msg').textContent = 'Still searching. Check Wi-Fi and that MyDeck is running on the laptop.';
   setTimeout(look, 2000);
 }

@@ -41,7 +41,10 @@ fn relay() {
 }
 
 #[tauri::command]
-async fn find() -> bool {
+async fn find(ip: String) -> bool {
+    if let Some(typed) = (ip.trim(), 8787u16).to_socket_addrs().ok().and_then(|mut a| a.next()) {
+        if !ip.trim().is_empty() { *LAPTOP.lock().unwrap() = Some(typed); }
+    }
     connect().is_some()
 }
 

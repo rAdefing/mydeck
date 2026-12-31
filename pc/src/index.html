@@ -112,7 +112,7 @@ function draw() {
     if (p.type === 'deck') {
       const g = document.createElement('div');
       g.className = 'grid';
-      const tall = innerHeight > innerWidth, [across, down] = tall ? [p.rows, p.cols] : [p.cols, p.rows];
+      const tall = isTall(), [across, down] = tall ? [p.rows, p.cols] : [p.cols, p.rows];
       g.style.gridTemplate = `repeat(${down},minmax(0,1fr)) / repeat(${across},minmax(0,1fr))`;
       g.append(...Array.from({length: p.cols * p.rows}, (_, i) => keyButton(p, i)));
       s.append(g);
@@ -143,8 +143,9 @@ function tick() {
   document.querySelectorAll('.date').forEach(el => el.textContent = d.toLocaleDateString(undefined, {weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'}).toUpperCase());
 }
 setInterval(tick, 1000);
-let wasTall = innerHeight > innerWidth;
-addEventListener('resize', () => { const tall = innerHeight > innerWidth; if (deck && tall !== wasTall) { wasTall = tall; draw(); } });
+const isTall = () => innerHeight > innerWidth && innerWidth < 600 && matchMedia('(pointer:coarse)').matches;
+let wasTall = isTall();
+addEventListener('resize', () => { const tall = isTall(); if (deck && tall !== wasTall) { wasTall = tall; draw(); } });
 
 function slideshow() {
   clearInterval(timer);
