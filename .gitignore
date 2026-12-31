@@ -4,3 +4,5 @@ deck.backup.json
 pin.txt
 local.properties
 *.jks
+
+release/
