@@ -47,7 +47,15 @@ fn run(action: &Value) -> Result<(), String> {
         };
     }
     if value == "spotify:" {
-        return std::process::Command::new("explorer").arg(value).spawn().map(|_| ()).map_err(|e| e.to_string());
+        let desktop = std::path::PathBuf::from(std::env::var("APPDATA").unwrap_or_default()).join("Spotify\\Spotify.exe");
+        let mut launch = if desktop.exists() {
+            std::process::Command::new(desktop)
+        } else {
+            let mut store = std::process::Command::new("explorer");
+            store.arg("shell:AppsFolder\\SpotifyAB.SpotifyMusic_zpdnekdrzrea0!Spotify");
+            store
+        };
+        return launch.spawn().map(|_| ()).map_err(|e| e.to_string());
     }
     if action["t"] == "open" {
         let target = value.trim_matches('"');

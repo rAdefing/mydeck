@@ -36,6 +36,17 @@ dialog{overflow:auto}
   .key{border-radius:12px;font-size:12px;padding:4px;overflow:hidden}
   header{top:3px}
 }
+dialog{direction:rtl;overflow-y:scroll}
+dialog::backdrop{background:#0008;backdrop-filter:blur(10px)}
+dialog::-webkit-scrollbar{width:8px}
+dialog::-webkit-scrollbar-track{background:#ffffff14;border-radius:8px}
+dialog::-webkit-scrollbar-thumb{background:#9db4ff;border-radius:8px}
+.key{background-color:var(--key,#1b1e28)}.key.hit{box-shadow:0 0 0 2px #9db4ff,0 0 24px #9db4ff66}
+body,#track{background-color:var(--bg,#0f1117)}dialog{background:var(--card,#191c26)}.page{background:center/cover}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin-bottom:3vh}.on{background:#9db4ff!important;color:#10131c!important}
+.big{font:700 min(18vw,34vh) system-ui;font-variant-numeric:tabular-nums}
+dialog[open],.tabs~*{animation:pop .22s ease-out}@keyframes pop{from{opacity:0;transform:translateY(12px) scale(.97)}}
+.noanim *{animation:none!important;transition:none!important}
 </style>
 <div id="track"></div>
 <header><span id="msg"></span><button id="edit">Edit</button></header>
@@ -93,13 +104,19 @@ function keyButton(p, i) {
   el.className = 'key';
   el.textContent = b.name || (editing ? '+' : '');
   if (b.image) el.style.backgroundImage = `url(${b.image})`;
-  let wait, held = false, x = 0, y = 0;
+  let wait, again, held = false, x = 0, y = 0;
+  const stop = () => { clearTimeout(wait); clearInterval(again); };
+  const isVol = x => x?.v === 'volup' || x?.v === 'voldown';
+  const long = b.hold?.t ? b.hold : isVol(b.press) ? b.press : null;
   el.onpointerdown = e => {
-    held = false; x = e.clientX; y = e.clientY;
-    if (!editing && b.hold?.t) wait = setTimeout(() => { held = true; feedback(el); fire(b.hold); }, 500);
+    held = false; x = e.clientX; y = e.clientY; stop();
+    if (editing || !long) return;
+    el.setPointerCapture(e.pointerId);
+    wait = setTimeout(() => { held = true; feedback(el); fire(long); if (isVol(long)) again = setInterval(() => el.isConnected ? fire(long) : stop(), 150); }, 400);
   };
-  el.onpointermove = e => { if (Math.hypot(e.clientX - x, e.clientY - y) > 12) clearTimeout(wait); };
-  el.onpointerup = el.onpointercancel = el.onpointerleave = () => clearTimeout(wait);
+  el.onpointermove = e => { if (!held && Math.hypot(e.clientX - x, e.clientY - y) > 25) stop(); };
+  el.onpointerup = el.onpointercancel = el.onlostpointercapture = stop;
+  el.style.touchAction = isVol(long) && !editing ? 'none' : '';
   el.oncontextmenu = e => e.preventDefault();
   el.onclick = () => { if (editing) return editKey(p, i); if (held) return; feedback(el); fire(b.press); };
   return el;
@@ -117,7 +134,7 @@ function draw() {
       g.append(...Array.from({length: p.cols * p.rows}, (_, i) => keyButton(p, i)));
       s.append(g);
     } else if (p.type === 'clock') {
-      s.innerHTML = '<div class="flip"><div class="card h"></div><div class="card m"></div></div><div class="date"></div>';
+      clockPage(s);
     } else if (p.type === 'photos') {
       s.classList.add('frame');
       s.innerHTML = '<img alt=""><div class="tools"></div>';
@@ -126,6 +143,7 @@ function draw() {
       if (file) file.onchange = () => { photos = [...file.files]; savePhotos(); shot = 0; draw(); };
       if (sel) sel.onchange = () => { deck.seconds = +sel.value; store(); slideshow(); };
     }
+    background(s, p);
     return s;
   }));
   track.scrollLeft = page * track.clientWidth;
@@ -134,13 +152,13 @@ function draw() {
 
 function tick() {
   const d = new Date();
-  for (const [sel, v] of [['.h', d.getHours()], ['.m', d.getMinutes()]]) document.querySelectorAll(sel).forEach(el => {
+  for (const [sel, v] of [['.h', deck?.h12 ? d.getHours() % 12 || 12 : d.getHours()], ['.m', d.getMinutes()]]) document.querySelectorAll(sel).forEach(el => {
     const t = String(v).padStart(2, '0');
     if (el.textContent === t) return;
     if (el.textContent) { el.classList.remove('turn'); void el.offsetWidth; el.classList.add('turn'); }
     el.textContent = t;
   });
-  document.querySelectorAll('.date').forEach(el => el.textContent = d.toLocaleDateString(undefined, {weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'}).toUpperCase());
+  document.querySelectorAll('.date').forEach(el => el.textContent = d.toLocaleDateString(undefined, {weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'}).toUpperCase() + (deck?.h12 ? (d.getHours() < 12 ? ' · AM' : ' · PM') : ''));
 }
 setInterval(tick, 1000);
 const isTall = () => innerHeight > innerWidth && innerWidth < 600 && matchMedia('(pointer:coarse)').matches;
@@ -164,25 +182,31 @@ const savePhotos = () => db.then(d => d.transaction('s', 'readwrite').objectStor
 
 const opt = (list, sel) => list.map(x => `<option ${x === sel ? 'selected' : ''}>${x}</option>`).join('');
 function picker(id, title, a) {
-  return `<label>${title}: menu <select id="${id}c">${opt(['Keep / none', ...Object.keys(MENU), 'Open on laptop', 'Open tablet app', 'Clear'])}</select></label>
-  <label>Action <select id="${id}a" hidden></select><input id="${id}v" value="${(a?.v || '').replace(/"/g, '&quot;')}" placeholder="App path, link or wt"></label>`;
+  let cat = 'None', name = '';
+  for (const [c, list] of Object.entries(MENU)) for (const [n, x] of Object.entries(list)) if (cat === 'None' && a && x.t === a.t && x.v === a.v) { cat = c; name = n; }
+  if (cat === 'None' && a?.t) cat = {open: 'Open on laptop', tablet: 'Open tablet app'}[a.t] || 'Current: ' + a.v;
+  const cats = ['None', ...Object.keys(MENU), 'Open on laptop', 'Open tablet app'];
+  if (!cats.includes(cat)) cats.unshift(cat);
+  const typed = cat === 'Open on laptop' || cat === 'Open tablet app';
+  return `<label>${title} <select id="${id}c">${opt(cats, cat)}</select></label>
+  <select id="${id}a" ${MENU[cat] ? '' : 'hidden'}>${MENU[cat] ? opt(Object.keys(MENU[cat]), name) : ''}</select>
+  <input id="${id}v" ${typed ? '' : 'hidden'} value="${(a?.v || '').replace(/"/g, '&quot;')}" placeholder="App path, link or wt">`;
 }
 function readPicker(id, current) {
   const c = $(id + 'c').value, v = $(id + 'v').value.trim();
   if (MENU[c]) return MENU[c][$(id + 'a').value];
-  if (c === 'Clear') return null;
-  const t = {'Open on laptop': 'open', 'Open tablet app': 'tablet'}[c] || current?.t;
-  return t ? {t, v} : null;
+  const t = {'Open on laptop': 'open', 'Open tablet app': 'tablet'}[c];
+  return t ? {t, v} : c === 'None' ? null : current;
 }
 function editKey(p, i) {
   const b = p.buttons[i] || {};
   let image = b.image || '';
-  box.innerHTML = `<label>Name <input id="name"></label>${picker('p', 'On press', b.press)}${picker('h', 'On hold', b.hold)}
+  box.innerHTML = `<div dir="ltr"><label>Name <input id="name"></label>${picker('p', 'On press', b.press)}${picker('h', 'On hold', b.hold)}
   <label>Photo or GIF <input id="pic" type="file" accept="image/*"></label><button id="nopic">Remove image</button><button id="ok">Save</button><button id="no">Cancel</button>`;
   $('name').value = b.name || '';
   for (const id of ['p', 'h']) $(id + 'c').onchange = e => {
     const list = MENU[e.target.value];
-    $(id + 'a').hidden = !list; $(id + 'v').hidden = !!list;
+    $(id + 'a').hidden = !list; $(id + 'v').hidden = !e.target.value.startsWith('Open');
     if (list) $(id + 'a').innerHTML = opt(Object.keys(list));
   };
   $('pic').onchange = async e => {
@@ -208,11 +232,10 @@ function editKey(p, i) {
 function settings() {
   const names = {deck: 'Buttons', clock: 'Clock', photos: 'Photos'};
   const p = deck.pages[page];
-  box.innerHTML = `<h3>Your pages</h3><label>Top of this list is the far left screen</label>
+  box.innerHTML = `<div dir="ltr"><h3>Your pages</h3><label>Top of this list is the far left screen</label>
   ${deck.pages.map((q, i) => `<div class="row ${i === page ? 'on' : ''}"><button data-go="${i}">${i + 1}. ${names[q.type]}</button><button data-up="${i}" ${i ? '' : 'disabled'}>↑</button><button data-down="${i}" ${i < deck.pages.length - 1 ? '' : 'disabled'}>↓</button><button data-del="${i}" ${deck.pages.length > 1 ? '' : 'disabled'}>✕</button></div>`).join('')}
   <label>Add a page</label>${Object.entries(names).map(([k, v]) => `<button data-add="${k}">+ ${v}</button>`).join('')}
   ${p.type === 'deck' ? ['cols', 'rows'].map(k => `<div class="row"><span>${k === 'cols' ? 'Buttons across' : 'Buttons down'}</span><button data-size="${k}" data-d="-1">−</button><b>${p[k]}</b><button data-size="${k}" data-d="1">+</button></div>`).join('') : ''}
-  <label><input id="sound" type="checkbox" ${deck.sound ? 'checked' : ''}> Press sound</label><label><input id="buzz" type="checkbox" ${deck.buzz ? 'checked' : ''}> Vibration</label>
   <button id="no">Done</button>`;
   box.querySelectorAll('button').forEach(b => b.onclick = () => {
     const d = b.dataset, a = deck.pages;
@@ -225,7 +248,6 @@ function settings() {
     if (d.size) p[d.size] = Math.max(1, Math.min(d.size === 'cols' ? 8 : 6, p[d.size] + +d.d));
     draw(); store(); settings();
   });
-  for (const k of ['sound', 'buzz']) $(k).onchange = e => { deck[k] = e.target.checked; store(); };
   if (!box.open) box.showModal();
 }
 
@@ -234,11 +256,107 @@ more.textContent = 'Manage pages'; more.hidden = true; more.onclick = settings;
 $('edit').before(more);
 $('edit').onclick = () => { editing = !editing; more.hidden = !editing; $('edit').textContent = editing ? 'Done' : 'Edit'; draw(); };
 track.onscroll = () => page = Math.round(track.scrollLeft / track.clientWidth);
+const THEMES = {Midnight: ['#0f1117', '#1b1e28', '#191c26'], Black: ['#000', '#141414', '#111'], Forest: ['#0b1f17', '#163a2b', '#102b20'], Plum: ['#1d0f24', '#3a1c43', '#2a1532'], Slate: ['#2b313c', '#46505e', '#353d4a']};
+function theme() {
+  const t = THEMES[deck.theme] || THEMES.Midnight;
+  ['--bg', '--key', '--card'].forEach((k, i) => document.documentElement.style.setProperty(k, t[i]));
+  document.body.classList.toggle('noanim', deck.anim === false);
+}
+const images = (mode, run) => db.then(d => new Promise(ok => { const r = run(d.transaction('s', mode).objectStore('s')); r.onsuccess = () => ok(r.result); }));
+async function background(s, p) {
+  const own = p.id && await images('readonly', o => o.get('bg:' + p.id));
+  const pic = own || await images('readonly', o => o.get('bg:all'));
+  if (pic) s.style.backgroundImage = `url(${URL.createObjectURL(pic)})`;
+}
+let scope = 'all';
+function appSettings() {
+  const chip = (attr, label, on) => `<button ${attr} class="${on ? 'on' : ''}">${label}</button>`;
+  box.innerHTML = `<div dir="ltr"><h3>Settings</h3><label>Theme</label>${Object.keys(THEMES).map(n => chip(`data-theme="${n}"`, n, (deck.theme || 'Midnight') === n)).join('')}
+  <label>Background image for</label>${chip('data-scope="all"', 'All pages', scope === 'all')}${chip('data-scope="one"', 'This page', scope === 'one')}
+  <input id="bg" type="file" accept="image/*"><button id="nobg">Remove image</button>
+  <label>Time format</label>${chip('data-h="1"', '12-hour', deck.h12)}${chip('data-h="0"', '24-hour', !deck.h12)}
+  <label>Feedback</label>${chip('data-t="sound"', 'Sound', deck.sound)}${chip('data-t="buzz"', 'Vibration', deck.buzz)}${chip('data-t="anim"', 'Animations', deck.anim !== false)}
+  <br><button id="no">Done</button></div>`;
+  const key = () => { const p = deck.pages[page]; if (scope === 'all') return 'bg:all'; p.id ||= String(Date.now()); store(); return 'bg:' + p.id; };
+  $('bg').onchange = async e => { const f = e.target.files[0], k = key(); await images('readwrite', o => o.put(f, k)); draw(); };
+  $('nobg').onclick = async () => { const k = key(); await images('readwrite', o => o.delete(k)); draw(); };
+  box.querySelectorAll('button').forEach(b => b.onclick = () => {
+    const d = b.dataset;
+    if (b.id === 'nobg') return;
+    if (b.id === 'no') return box.close();
+    if (d.theme) deck.theme = d.theme;
+    if (d.scope) scope = d.scope;
+    if (d.h) deck.h12 = d.h === '1';
+    if (d.t) deck[d.t] = d.t === 'anim' ? deck.anim === false : !deck[d.t];
+    theme(); draw(); store(); appSettings();
+  });
+  $('nobg').onclick = async () => { const k = key(); await images('readwrite', o => o.delete(k)); draw(); };
+  if (!box.open) box.showModal();
+}
+const gear = document.createElement('button');
+gear.textContent = 'Settings'; gear.onclick = appSettings; $('edit').before(gear);
+
+let tab = 'Clock', end = 0, left = 0, swFrom = 0, swSum = 0, lastMin = '';
+const span = ms => { const s = Math.floor(ms / 1000); return [s / 3600, s / 60 % 60, s % 60].map(n => String(Math.floor(n)).padStart(2, '0')).join(':'); };
+function clockPage(s) {
+  const views = {
+    Clock: '<div class="flip"><div class="card h"></div><div class="card m"></div></div><div class="date"></div>',
+    Timer: '<div class="big tm"></div><div><input class="min" type="number" min="1" value="5" style="width:80px"> min <button data-a="go">Start / pause</button> <button data-a="reset">Reset</button></div>',
+    Alarm: `<div class="big">${deck.alarm || '--:--'}</div><div><input class="at" type="time"> <button data-a="set">Set</button> <button data-a="off">Off</button></div>`,
+    Stopwatch: '<div class="big sw"></div><div><button data-a="run">Start / stop</button> <button data-a="zero">Reset</button></div>',
+    Reminder: '<div><input class="at" type="time"> <input class="what" placeholder="Remind me to…"> <button data-a="add">Add</button></div><div class="list"></div>'
+  };
+  s.innerHTML = `<div class="tabs">${Object.keys(views).map(n => `<button data-tab="${n}" class="${n === tab ? 'on' : ''}">${n}</button>`).join('')}</div>${views[tab]}`;
+  (deck.reminders || []).forEach((r, i) => {
+    const row = document.createElement('p'), del = document.createElement('button');
+    row.textContent = `${r.time}  ${r.text} `; del.textContent = '✕'; del.dataset.del = i;
+    row.append(del); s.querySelector('.list')?.append(row);
+  });
+  s.onclick = e => {
+    const d = e.target.dataset, val = c => s.querySelector(c)?.value;
+    if (d.tab) tab = d.tab;
+    else if (d.a === 'go') { if (end) { left = end - Date.now(); end = 0; } else { end = Date.now() + (left || Math.max(1, +val('.min')) * 60000); left = 0; } return; }
+    else if (d.a === 'reset') { end = left = 0; return; }
+    else if (d.a === 'run') { if (swFrom) { swSum += Date.now() - swFrom; swFrom = 0; } else swFrom = Date.now(); return; }
+    else if (d.a === 'zero') { swFrom = swSum = 0; return; }
+    else if (d.a === 'set' && val('.at')) { deck.alarm = val('.at'); store(); }
+    else if (d.a === 'off') { deck.alarm = ''; store(); }
+    else if (d.a === 'add' && val('.at')) { (deck.reminders ||= []).push({time: val('.at'), text: val('.what') || 'Reminder'}); store(); }
+    else if (d.del) { deck.reminders.splice(+d.del, 1); store(); }
+    else return;
+    draw();
+  };
+}
+function ring(text) {
+  const d = document.createElement('dialog'), stop = document.createElement('button');
+  const beep = () => feedback(stop), loop = setInterval(beep, 700);
+  d.innerHTML = '<h2></h2>'; d.firstChild.textContent = text; stop.textContent = 'Stop';
+  stop.onclick = () => { clearInterval(loop); d.remove(); };
+  d.append(stop); document.body.append(d); d.showModal(); beep();
+}
+setInterval(() => {
+  if (!deck) return;
+  const now = Date.now(), min = new Date().toTimeString().slice(0, 5);
+  document.querySelectorAll('.tm').forEach(el => el.textContent = span(end ? Math.max(0, end - now + 999) : left));
+  document.querySelectorAll('.sw').forEach(el => el.textContent = span(swSum + (swFrom ? now - swFrom : 0)));
+  if (end && now >= end) { end = 0; ring('Timer done'); }
+  if (min !== lastMin) {
+    lastMin = min;
+    if (deck.alarm === min) ring('Alarm');
+    (deck.reminders || []).filter(r => r.time === min).forEach(r => ring(r.text));
+  }
+}, 200);
+
+// MyDeck Window: hand the pointer back after a tap
+addEventListener('pointerup', e => {
+  if (/Android/.test(navigator.userAgent) || !window.ipc || e.target.closest('input,select')) return;
+  setTimeout(() => { if (!editing && !document.querySelector('dialog[open]')) window.ipc.postMessage('back'); }, 120);
+});
 (async () => {
   try {
     deck = migrate(JSON.parse(await api('/config')));
     photos = await db.then(d => new Promise(ok => { const r = d.transaction('s').objectStore('s').get('photos'); r.onsuccess = () => ok(r.result || []); }));
-    draw();
+    theme(); draw();
   } catch (e) { fail(e); }
 })();
 </script>
