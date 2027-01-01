@@ -38,7 +38,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let home = Arc::new(Mutex::new((0, 0, 0isize)));
     watch(window.hwnd() as isize, home.clone());
     let _view = WebViewBuilder::new()
-        .with_additional_browser_args("--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection")
+        .with_additional_browser_args("--disable-gpu --disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection")
         .with_url(format!("http://localhost:8787/#pin={pin}"))
         .with_ipc_handler(move |_| unsafe {
             let (x, y, app) = *home.lock().unwrap();
@@ -55,3 +55,4 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
     })
 }
+

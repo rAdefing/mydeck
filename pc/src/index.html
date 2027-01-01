@@ -144,11 +144,7 @@ function draw() {
       s.innerHTML = '<div class="tools"></div>';
       if (editing || !photos.length) s.lastChild.innerHTML = `<input type="file" accept="image/*" multiple><select>${[5, 10, 30, 60, 300].map(n => `<option value="${n}" ${n === deck.seconds ? 'selected' : ''}>${n} s</option>`).join('')}</select>`;
       const file = s.querySelector('input'), sel = s.querySelector('select');
-      if (file) file.onchange = async () => { photos = await Promise.all([...file.files].map(async f => {
-        const bmp = await createImageBitmap(f), k = Math.min(1, 1600 / Math.max(bmp.width, bmp.height)), c = document.createElement('canvas');
-        c.width = bmp.width * k; c.height = bmp.height * k; c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
-        return new Promise(ok => c.toBlob(ok, 'image/jpeg', .9));
-      })); savePhotos(); shot = 0; draw(); };
+      if (file) file.onchange = async () => { photos = await Promise.all([...file.files].map(f => shrink(f))); savePhotos(); shot = 0; draw(); };
       if (sel) sel.onchange = () => { deck.seconds = +sel.value; store(); slideshow(); };
     }
     background(s, p);
@@ -176,7 +172,7 @@ addEventListener('resize', () => { const tall = isTall(); if (deck && tall !== w
 function slideshow() {
   clearInterval(timer);
   const show = async () => {
-    if (!photos.length) return;
+    if (!photos.length || document.hidden) return;
     const file = photos[shot++ % photos.length];
     for (const frame of document.querySelectorAll('.frame')) {
       const img = new Image();
@@ -276,10 +272,20 @@ function theme() {
   document.body.classList.toggle('noanim', deck.anim === false);
 }
 const images = (mode, run) => db.then(d => new Promise(ok => { const r = run(d.transaction('s', mode).objectStore('s')); r.onsuccess = () => ok(r.result); }));
+async function shrink(f, max = 1280) {
+  if (f.type === 'image/gif') return f;
+  const bmp = await createImageBitmap(f), k = Math.min(1, max / Math.max(bmp.width, bmp.height)), c = document.createElement('canvas');
+  c.width = bmp.width * k; c.height = bmp.height * k; c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+  bmp.close();
+  return new Promise(ok => c.toBlob(ok, 'image/jpeg', .85));
+}
+// one URL per background, reused on every redraw
+const urls = {};
+const urlFor = key => urls[key] ||= images('readonly', o => o.get(key)).then(pic => pic ? URL.createObjectURL(pic) : '');
+const forget = async key => { const old = urls[key]; delete urls[key]; if (old) URL.revokeObjectURL(await old); };
 async function background(s, p) {
-  const own = p.id && await images('readonly', o => o.get('bg:' + p.id));
-  const pic = own || await images('readonly', o => o.get('bg:all'));
-  if (pic) s.style.backgroundImage = `url(${URL.createObjectURL(pic)})`;
+  const url = (p.id && await urlFor('bg:' + p.id)) || await urlFor('bg:all');
+  if (url) s.style.backgroundImage = `url(${url})`;
 }
 let scope = 'all';
 function appSettings() {
@@ -291,8 +297,8 @@ function appSettings() {
   <label>Feedback</label>${chip('data-t="sound"', 'Sound', deck.sound)}${chip('data-t="buzz"', 'Vibration', deck.buzz)}${chip('data-t="anim"', 'Animations', deck.anim !== false)}
   <br><button id="no">Done</button></div>`;
   const key = () => { const p = deck.pages[page]; if (scope === 'all') return 'bg:all'; p.id ||= String(Date.now()); store(); return 'bg:' + p.id; };
-  $('bg').onchange = async e => { const f = e.target.files[0], k = key(); await images('readwrite', o => o.put(f, k)); draw(); };
-  $('nobg').onclick = async () => { const k = key(); await images('readwrite', o => o.delete(k)); draw(); };
+  $('bg').onchange = async e => { const f = e.target.files[0], k = key(); const pic = await shrink(f); await images('readwrite', o => o.put(pic, k)); await forget(k); draw(); };
+  $('nobg').onclick = async () => { const k = key(); await images('readwrite', o => o.delete(k)); await forget(k); draw(); };
   box.querySelectorAll('button').forEach(b => b.onclick = () => {
     const d = b.dataset;
     if (b.id === 'nobg') return;
@@ -303,7 +309,7 @@ function appSettings() {
     if (d.t) deck[d.t] = d.t === 'anim' ? deck.anim === false : !deck[d.t];
     theme(); draw(); store(); appSettings();
   });
-  $('nobg').onclick = async () => { const k = key(); await images('readwrite', o => o.delete(k)); draw(); };
+  $('nobg').onclick = async () => { const k = key(); await images('readwrite', o => o.delete(k)); await forget(k); draw(); };
   if (!box.open) box.showModal();
 }
 const gear = document.createElement('button');
@@ -371,7 +377,7 @@ track.addEventListener('wheel', e => { e.preventDefault(); if (Date.now() - whee
 
 // MyDeck Window: hand the pointer back after a tap
 addEventListener('pointerup', e => {
-  if (/Android/.test(navigator.userAgent) || !window.ipc || e.target.closest('input,select')) return;
+  if (e.pointerType === 'mouse' || /Android/.test(navigator.userAgent) || !window.ipc || e.target.closest('input,select')) return;
   setTimeout(() => { if (!dragged && !editing && !document.querySelector('dialog[open]')) window.ipc.postMessage('back'); }, 120);
 });
 (async () => {
